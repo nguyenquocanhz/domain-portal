@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Ký Tên Miền Giá Rẻ - Style Kncore</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Thêm jQuery và DataTables.js -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+
+    <!-- Script Xử Lý Domain (Đưa lên trên cùng để đảm bảo được khai báo trước khi Alpine chạy) -->
+    <script>
+        function domainApp() {
+            return {
+                isMobileMenuOpen: false,
+                query: '',
+                isSearching: false,
+                result: null,
+
+                searchDomain() {
+                    // Xóa khoảng trắng và kiểm tra rỗng
+                    let searchVal = this.query.trim().toLowerCase();
+                    if (!searchVal) return;
+
+                    // Reset state
+                    this.isSearching = true;
+                    this.result = null;
+
+                    // Giả lập call API mất 1.2s
+                    setTimeout(() => {
+                        this.isSearching = false;
+                        
+                        // Xử lý chuỗi tên miền (thêm .com nếu người dùng chưa gõ đuôi)
+                        let domainName = searchVal;
+                        if (!domainName.includes('.')) {
+                            domainName += '.com';
+                        }
+
+                        // Giả lập logic: 70% khả dụng, 30% đã có người mua
+                        let isAvailable = Math.random() > 0.3;
+                        
+                        // Mock giá tiền theo đuôi
+                        let priceTag = '250.000';
+                        if (domainName.endsWith('.vn')) priceTag = '550.000';
+                        if (domainName.endsWith('.net')) priceTag = '280.000';
+                        if (domainName.endsWith('.org')) priceTag = '300.000';
+
+                        this.result = {
+                            domain: domainName,
+                            available: isAvailable,
+                            price: priceTag
+                        };
+                    }, 1200);
+                }
+            }
+        }
+
+        // Khởi tạo Datatable kết hợp với AlpineJS
+        function dataTableApp() {
+            return {
+                dtInstance: null,
+                searchTerm: '',
+                init() {
+                    // $nextTick đảm bảo cấu trúc table đã render xong mới gắn Datatables vào
+                    this.$nextTick(() => {
+                        this.dtInstance = $(this.$refs.myTable).DataTable({
+                            pageLength: 5,
+                            lengthChange: false, // Ẩn dropdown chọn số lượng dòng
+                            ordering: true, // Cho phép bấm vào header để sắp xếp
+                            language: {
+                                info: "Hiển thị _START_ đến _END_ của _TOTAL_ đuôi",
+                                infoEmpty: "Không có dữ liệu",
+                                infoFiltered: "(lọc từ _MAX_ đuôi)",
+                                zeroRecords: "Không tìm thấy tên miền phù hợp",
+                                paginate: {
+                                    previous: "<i class='fa-solid fa-chevron-left'></i>",
+                                    next: "<i class='fa-solid fa-chevron-right'></i>"
+                                }
+                            },
+                            // Cấu hình DOM: t (table) bọc trong overflow-x-auto, i (info) và p (pagination) ở dưới
+                            dom: '<"overflow-x-auto custom-scrollbar"t><"flex flex-col sm:flex-row justify-between items-center p-4 bg-white text-sm text-gray-500 border-t border-gray-200"ip>'
+                        });
+                    });
+                },
+                searchTable() {
+                    // Kích hoạt hàm search của Datatable khi người dùng gõ vào ô input Alpine
+                    if (this.dtInstance) {
+                        this.dtInstance.search(this.searchTerm).draw();
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Alpine.js Plugins -->
+    <script src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+    <!-- Alpine.js -->
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* CSS cho Ruy-băng "Bán chạy" chuẩn style kncore */
+        .card-ribbon-wrap {
+            position: relative;
+            overflow: hidden;
+        }
+        .ribbon {
+            position: absolute;
+            top: 14px;
+            left: -52px;
+            width: 180px;
+            text-align: center;
+            padding: 6px 0;
+            color: #fff;
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            background: #ef4444; /* red-500 */
+            transform: rotate(-45deg);
+            box-shadow: 0 6px 14px rgba(0,0,0,.12);
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        /* Tùy chỉnh Datatables UI đè lên style mặc định để chuẩn Tailwind */
+        .dataTables_wrapper .dataTables_paginate .paginate_button {
+            padding: 0.25rem 0.75rem !important;
+            margin-left: 0.25rem !important;
+            border-radius: 0.375rem !important;
+            border: 1px solid #d1d5db !important;
+            background: #fff !important;
+            color: #374151 !important;
+            font-size: 0.875rem;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+            background: #f3f4f6 !important;
+            border-color: #d1d5db !important;
+            color: #111827 !important;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current {
+            background: #2563eb !important; /* blue-600 */
+            color: #fff !important;
+            border-color: #2563eb !important;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+            background: #1d4ed8 !important; /* blue-700 */
+            color: #fff !important;
+        }
+        .dataTables_wrapper .dataTables_info {
+            padding-top: 0 !important;
+        }
+        table.dataTable.no-footer {
+            border-bottom: 1px solid #e5e7eb !important;
+        }
+        table.dataTable thead th, table.dataTable thead td {
+            border-bottom: none !important;
+        }
+        table.dataTable tbody tr {
+            background-color: transparent !important;
+        }
+        
+        /* Ẩn AlpineJS khi chưa load xong */
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-200 font-sans flex flex-col min-h-screen" x-data="domainApp()">
+
+    <!-- Navbar -->
+    <nav class="bg-gray-900 p-4 sticky top-0 z-50 text-white shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <!-- Logo -->
+            <div class="flex items-center space-x-8">
+                <a href="#" class="text-2xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-earth-asia text-blue-500 text-3xl"></i>
+                    <div><span class="text-blue-500">NQA</span>.DOMAIN</div>
+                </a>
+                
+                <!-- Desktop Menu -->
+                <div class="hidden md:flex space-x-6">
+                    <a href="#" class="hover:text-yellow-400 font-bold uppercase tracking-wide text-sm transition-colors">TRANG CHỦ</a>
+                    <a href="#pricing" class="hover:text-yellow-400 font-bold uppercase tracking-wide text-sm transition-colors">BẢNG GIÁ</a>
+                    <a href="#features" class="hover:text-yellow-400 font-bold uppercase tracking-wide text-sm transition-colors">TÍNH NĂNG</a>
+                    <a href="#contact" class="hover:text-yellow-400 font-bold uppercase tracking-wide text-sm transition-colors">LIÊN HỆ</a>
+                </div>
+            </div>
+
+            <!-- Right Info (Hotline/User) -->
+            <div class="hidden md:flex items-center space-x-4">
+                <div class="flex items-center cursor-pointer hover:bg-gray-800 p-2 rounded transition">
+                    <div class="bg-gray-700 p-2 rounded-full mr-3 text-yellow-400">
+                        <i class="fa-solid fa-headset"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-white leading-tight">Hỗ trợ 24/7</p>
+                        <p class="text-yellow-400 text-xs font-bold leading-tight mt-0.5">09xx.xxx.xxx</p>
+                    </div>
+                </div>
+                
+                <!-- Nút Đăng Nhập -->
+                <a href="#login" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded transition flex items-center gap-2 uppercase text-sm shadow-md">
+                    <i class="fa-solid fa-user"></i> Đăng Nhập
+                </a>
+            </div>
+
+            <!-- Mobile Menu Toggle -->
+            <button class="md:hidden text-white hover:text-yellow-400 text-2xl" @click="isMobileMenuOpen = !isMobileMenuOpen">
+                <i class="fa-solid" :class="isMobileMenuOpen ? 'fa-xmark' : 'fa-bars'"></i>
+            </button>
+        </div>
+
+        <!-- Mobile Menu -->
+        <div x-show="isMobileMenuOpen" x-collapse class="md:hidden absolute top-full left-0 w-full bg-gray-900 border-t border-gray-800 flex flex-col shadow-xl">
+             <a href="#" @click="isMobileMenuOpen = false" class="py-4 px-6 border-b border-gray-800 text-left hover:bg-gray-800 font-bold uppercase">Trang Chủ</a>
+             <a href="#pricing" @click="isMobileMenuOpen = false" class="py-4 px-6 border-b border-gray-800 text-left hover:bg-gray-800 font-bold uppercase">Bảng Giá</a>
+             <a href="#contact" @click="isMobileMenuOpen = false" class="py-4 px-6 border-b border-gray-800 text-left hover:bg-gray-800 text-yellow-400 font-bold uppercase">Liên Hệ Hỗ Trợ</a>
+             <a href="#login" @click="isMobileMenuOpen = false" class="py-4 px-6 text-left bg-blue-600 hover:bg-blue-700 text-white font-bold uppercase flex items-center gap-2">
+                <i class="fa-solid fa-user"></i> Đăng Nhập
+             </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-1">
+        
+        <!-- Hero & Search Section -->
+        <section class="bg-gray-900 text-white py-16 px-4 border-b-4 border-blue-600 relative overflow-hidden">
+            <!-- Background Map Effect -->
+            <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(circle at 2px 2px, white 1px, transparent 0); background-size: 32px 32px;"></div>
+            
+            <div class="container mx-auto max-w-4xl text-center relative z-10">
+                <div class="inline-block bg-gray-800 text-blue-400 font-bold px-4 py-1.5 rounded-full text-sm mb-6 border border-gray-700 uppercase tracking-widest shadow-lg">
+                    <i class="fa-solid fa-rocket mr-1"></i> Khởi đầu thương hiệu của bạn
+                </div>
+                <h1 class="text-4xl md:text-5xl font-extrabold mb-6 uppercase leading-tight text-white">
+                    TÌM KIẾM TÊN MIỀN <br />
+                    <span class="text-red-500">HOÀN HẢO CHO DOANH NGHIỆP</span>
+                </h1>
+                <p class="text-gray-400 text-lg mb-10 max-w-2xl mx-auto">
+                    Đăng ký tên miền giá rẻ, quản lý DNS siêu tốc, hỗ trợ ẩn thông tin Whois miễn phí. Bắt đầu sự hiện diện trực tuyến của bạn ngay hôm nay!
+                </p>
+
+                <!-- Search Box -->
+                <form @submit.prevent="searchDomain" class="max-w-3xl mx-auto relative">
+                    <div class="flex flex-col sm:flex-row shadow-2xl rounded-lg overflow-hidden bg-white p-2 border-4 border-gray-700 focus-within:border-blue-500 transition-colors">
+                        <div class="flex-1 flex items-center px-4">
+                            <i class="fa-solid fa-globe text-gray-400 text-xl mr-3"></i>
+                            <input 
+                                type="text" 
+                                x-model="query"
+                                placeholder="Nhập tên miền bạn muốn tìm (VD: beesoft.vn)" 
+                                class="w-full py-4 text-gray-900 text-lg font-medium outline-none placeholder-gray-400 bg-transparent"
+                                required
+                            />
+                        </div>
+                        <button 
+                            type="submit" 
+                            :disabled="isSearching"
+                            class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 sm:rounded text-lg uppercase transition flex items-center justify-center min-w-[160px] disabled:opacity-70">
+                            
+                            <span x-show="!isSearching">Tra Cứu <i class="fa-solid fa-magnifying-glass ml-2"></i></span>
+                            <span x-show="isSearching"><i class="fa-solid fa-circle-notch fa-spin text-xl"></i></span>
+                            
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Search Result Area -->
+                <div x-show="result" x-cloak 
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-4"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="mt-6 max-w-3xl mx-auto">
+                    
+                    <!-- Domain Available -->
+                    <template x-if="result && result.available">
+                        <div class="bg-white rounded-lg p-6 shadow-xl border-l-4 border-green-500 flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+                            <div class="flex items-center gap-4">
+                                <div class="bg-green-100 p-3 rounded-full text-green-600">
+                                    <i class="fa-solid fa-check text-2xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-2xl font-bold text-gray-900" x-text="result.domain"></h3>
+                                    <p class="text-green-600 font-bold mt-1"><i class="fa-regular fa-circle-check mr-1"></i> Tên miền này đang khả dụng!</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-end">
+                                <div class="text-right">
+                                    <p class="text-3xl font-bold text-red-500" x-text="result.price + 'đ'"></p>
+                                    <p class="text-xs text-gray-500 font-bold uppercase">/ Năm đầu tiên</p>
+                                </div>
+                                <button class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded transition uppercase text-sm shadow-md whitespace-nowrap">
+                                    <i class="fa-solid fa-cart-shopping mr-1"></i> Mua Ngay
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Domain Unavailable -->
+                    <template x-if="result && !result.available">
+                        <div class="bg-white rounded-lg p-6 shadow-xl border-l-4 border-gray-400 flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+                            <div class="flex items-center gap-4">
+                                <div class="bg-gray-100 p-3 rounded-full text-gray-500">
+                                    <i class="fa-solid fa-circle-exclamation text-2xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-2xl font-bold text-gray-900 line-through decoration-gray-400" x-text="result.domain"></h3>
+                                    <p class="text-gray-500 font-medium mt-1">Rất tiếc, tên miền này đã có người đăng ký.</p>
+                                </div>
+                            </div>
+                            <button @click="query = ''; result = null; $refs.searchInput.focus()" 
+                                    class="bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-6 rounded transition uppercase text-sm whitespace-nowrap">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Tìm Tên Khác
+                            </button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </section>
+
+        <!-- Partner Logos Section -->
+        <section class="bg-white py-8 border-b border-gray-300">
+            <div class="container mx-auto px-4 text-center max-w-6xl">
+                <p class="text-sm font-bold text-gray-500 uppercase tracking-widest mb-6">Được tin dùng bởi hơn 10,000+ doanh nghiệp và Webmaster</p>
+                <div class="flex flex-wrap justify-center items-center gap-8 md:gap-16">
+                    <!-- Các logo đối tác (sử dụng Font Awesome để minh họa) -->
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-blue-500 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-aws text-3xl"></i> Amazon
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-red-500 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-google text-3xl"></i> Google
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-blue-600 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-digital-ocean text-3xl"></i> DigitalOcean
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-orange-500 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-cloudflare text-3xl"></i> Cloudflare
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-blue-800 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-stripe text-3xl"></i> Stripe
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pricing Section -->
+        <section id="pricing" class="py-16 container mx-auto px-4 text-center">
+            <h2 class="text-3xl font-bold mb-4 text-black uppercase">Bảng Giá Tên Miền Phổ Biến</h2>
+            <p class="text-zinc-700 max-w-2xl mx-auto mb-10 text-lg">Đăng ký tên miền tại NQA.DOMAIN ngay hôm nay để nhận ưu đãi tốt nhất cùng hệ sinh thái quản lý chuyên nghiệp.</p>
+            
+            <div class="flex flex-wrap justify-center">
+                <!-- Card .COM -->
+                <div class="card-ribbon-wrap bg-white text-blue-900 rounded-lg p-6 m-4 w-72 shadow-lg border-2 border-transparent hover:border-4 hover:border-blue-600 transition duration-200 flex flex-col text-left">
+                    <div class="ribbon">Bán Chạy</div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-3xl font-extrabold text-black uppercase">.COM</h3>
+                    </div>
+                    <div class="mb-4 border-b border-gray-100 pb-4">
+                        <p class="text-sm text-gray-400 line-through font-bold">350.000 đ</p>
+                        <p class="text-3xl font-bold text-red-500">250.000</p>
+                        <p class="text-sm text-zinc-700 font-medium mt-1">vnd / năm đầu tiên</p>
+                    </div>
+                    <ul class="text-sm space-y-3 mb-6 flex-grow">
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Tên miền quốc tế phổ biến nhất</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Miễn phí ẩn thông tin Whois</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Quản lý DNS trung gian siêu tốc</span>
+                        </li>
+                    </ul>
+                    <button class="mt-auto w-full bg-gray-900 text-white font-bold py-3 px-4 rounded hover:bg-gray-800 transition flex items-center justify-center gap-2 uppercase text-sm">
+                        <i class="fa-solid fa-cart-shopping"></i> Đăng Ký
+                    </button>
+                </div>
+
+                <!-- Card .VN -->
+                <div class="card-ribbon-wrap bg-white text-blue-900 rounded-lg p-6 m-4 w-72 shadow-lg border-2 border-transparent hover:border-4 hover:border-blue-600 transition duration-200 flex flex-col text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-3xl font-extrabold text-black uppercase">.VN</h3>
+                    </div>
+                    <div class="mb-4 border-b border-gray-100 pb-4">
+                        <p class="text-sm text-gray-400 line-through font-bold">750.000 đ</p>
+                        <p class="text-3xl font-bold text-red-500">550.000</p>
+                        <p class="text-sm text-zinc-700 font-medium mt-1">vnd / năm đầu tiên</p>
+                    </div>
+                    <ul class="text-sm space-y-3 mb-6 flex-grow">
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Tên miền quốc gia Việt Nam</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Độ tin cậy & SEO cực cao tại VN</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Hỗ trợ thủ tục pháp lý trọn gói</span>
+                        </li>
+                    </ul>
+                    <button class="mt-auto w-full bg-gray-900 text-white font-bold py-3 px-4 rounded hover:bg-gray-800 transition flex items-center justify-center gap-2 uppercase text-sm">
+                        <i class="fa-solid fa-cart-shopping"></i> Đăng Ký
+                    </button>
+                </div>
+
+                <!-- Card .NET -->
+                <div class="card-ribbon-wrap bg-white text-blue-900 rounded-lg p-6 m-4 w-72 shadow-lg border-2 border-transparent hover:border-4 hover:border-blue-600 transition duration-200 flex flex-col text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-3xl font-extrabold text-black uppercase">.NET</h3>
+                    </div>
+                    <div class="mb-4 border-b border-gray-100 pb-4">
+                        <p class="text-sm text-gray-400 line-through font-bold">380.000 đ</p>
+                        <p class="text-3xl font-bold text-red-500">280.000</p>
+                        <p class="text-sm text-zinc-700 font-medium mt-1">vnd / năm đầu tiên</p>
+                    </div>
+                    <ul class="text-sm space-y-3 mb-6 flex-grow">
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Phù hợp cho công ty công nghệ/mạng</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Miễn phí ẩn thông tin Whois</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Quản lý DNS trung gian siêu tốc</span>
+                        </li>
+                    </ul>
+                    <button class="mt-auto w-full bg-gray-900 text-white font-bold py-3 px-4 rounded hover:bg-gray-800 transition flex items-center justify-center gap-2 uppercase text-sm">
+                        <i class="fa-solid fa-cart-shopping"></i> Đăng Ký
+                    </button>
+                </div>
+
+                <!-- Card .ORG -->
+                <div class="card-ribbon-wrap bg-white text-blue-900 rounded-lg p-6 m-4 w-72 shadow-lg border-2 border-transparent hover:border-4 hover:border-blue-600 transition duration-200 flex flex-col text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-3xl font-extrabold text-black uppercase">.ORG</h3>
+                    </div>
+                    <div class="mb-4 border-b border-gray-100 pb-4">
+                        <p class="text-3xl font-bold text-red-500">300.000</p>
+                        <p class="text-sm text-zinc-700 font-medium mt-1">vnd / năm đầu tiên</p>
+                    </div>
+                    <ul class="text-sm space-y-3 mb-6 flex-grow">
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Dành cho tổ chức, cộng đồng, dự án mở</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Khẳng định sự uy tín phi lợi nhuận</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check-circle text-blue-400 mr-2 mt-1"></i>
+                            <span class="text-zinc-700 font-medium">Bao gồm khóa Transfer lock an toàn</span>
+                        </li>
+                    </ul>
+                    <button class="mt-auto w-full bg-gray-900 text-white font-bold py-3 px-4 rounded hover:bg-gray-800 transition flex items-center justify-center gap-2 uppercase text-sm">
+                        <i class="fa-solid fa-cart-shopping"></i> Đăng Ký
+                    </button>
+                </div>
+            </div>
+
+            <!-- Datatable Bảng Giá Chi Tiết (Sử dụng AlpineJS x-data="dataTableApp()") -->
+            <div class="mt-16 max-w-5xl mx-auto px-4" x-data="dataTableApp()">
+                <div class="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
+                    <h3 class="text-2xl font-bold text-black uppercase text-left border-l-4 border-blue-600 pl-4">Bảng Giá Chi Tiết</h3>
+                    <div class="relative w-full md:w-auto">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" 
+                               x-model="searchTerm" 
+                               @input="searchTable" 
+                               placeholder="Lọc đuôi tên miền..." 
+                               class="border border-gray-300 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm w-full md:w-64">
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-xl overflow-hidden border border-gray-200">
+                    <table x-ref="myTable" class="w-full text-left border-collapse whitespace-nowrap" style="width: 100%;">
+                        <thead>
+                            <tr class="bg-gray-900 text-white uppercase text-sm leading-normal">
+                                <th class="py-4 px-6 font-bold w-1/4">Đuôi Tên Miền (TLD)</th>
+                                <th class="py-4 px-6 font-bold w-1/4">Đăng Ký Mới</th>
+                                <th class="py-4 px-6 font-bold w-1/4">Gia Hạn (Năm sau)</th>
+                                <th class="py-4 px-6 font-bold w-1/4">Chuyển Về (Transfer)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-700 text-sm">
+                            <tr class="border-b border-gray-200 hover:bg-blue-50 transition duration-150 group">
+                                <td class="py-4 px-6">
+                                    <div class="font-extrabold text-blue-900 text-lg">.COM</div>
+                                    <div class="text-xs text-gray-500">Tên miền phổ biến nhất thế giới</div>
+                                </td>
+                                <td class="py-4 px-6 font-bold text-red-500 text-base">250.000 đ</td>
+                                <td class="py-4 px-6 font-semibold">350.000 đ</td>
+                                <td class="py-4 px-6 font-semibold flex items-center justify-between">
+                                    250.000 đ 
+                                    <button class="opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded text-xs font-bold uppercase transition shadow">Mua</button>
+                                </td>
+                            </tr>
+                            <tr class="border-b border-gray-200 hover:bg-blue-50 transition duration-150 group bg-gray-50">
+                                <td class="py-4 px-6">
+                                    <div class="font-extrabold text-blue-900 text-lg">.VN</div>
+                                    <div class="text-xs text-gray-500">Tên miền quốc gia Việt Nam</div>
+                                </td>
+                                <td class="py-4 px-6 font-bold text-red-500 text-base">550.000 đ</td>
+                                <td class="py-4 px-6 font-semibold">450.000 đ</td>
+                                <td class="py-4 px-6 font-semibold flex items-center justify-between">
+                                    450.000 đ
+                                    <button class="opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded text-xs font-bold uppercase transition shadow">Mua</button>
+                                </td>
+                            </tr>
+                            <tr class="border-b border-gray-200 hover:bg-blue-50 transition duration-150 group">
+                                <td class="py-4 px-6">
+                                    <div class="font-extrabold text-blue-900 text-lg">.NET</div>
+                                    <div class="text-xs text-gray-500">Dành cho mạng lưới, viễn thông</div>
+                                </td>
+                                <td class="py-4 px-6 font-bold text-red-500 text-base">280.000 đ</td>
+                                <td class="py-4 px-6 font-semibold">380.000 đ</td>
+                                <td class="py-4 px-6 font-semibold flex items-center justify-between">
+                                    280.000 đ
+                                    <button class="opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded text-xs font-bold uppercase transition shadow">Mua</button>
+                                </td>
+                            </tr>
+                            <tr class="border-b border-gray-200 hover:bg-blue-50 transition duration-150 group bg-gray-50">
+                                <td class="py-4 px-6">
+                                    <div class="font-extrabold text-blue-900 text-lg">.ORG</div>
+                                    <div class="text-xs text-gray-500">Dành cho tổ chức phi lợi nhuận</div>
+                                </td>
+                                <td class="py-4 px-6 font-bold text-red-500 text-base">300.000 đ</td>
+                                <td class="py-4 px-6 font-semibold">400.000 đ</td>
+                                <td class="py-4 px-6 font-semibold flex items-center justify-between">
+                                    300.000 đ
+                                    <button class="opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded text-xs font-bold uppercase transition shadow">Mua</button>
+                                </td>
+                            </tr>
+                            <tr class="border-b border-gray-200 hover:bg-blue-50 transition duration-150 group">
+                                <td class="py-4 px-6">
+                                    <div class="font-extrabold text-blue-900 text-lg">.INFO</div>
+                                    <div class="text-xs text-gray-500">Trang thông tin, cổng tin tức</div>
+                                </td>
+                                <td class="py-4 px-6 font-bold text-red-500 text-base">150.000 đ</td>
+                                <td class="py-4 px-6 font-semibold">450.000 đ</td>
+                                <td class="py-4 px-6 font-semibold flex items-center justify-between">
+                                    150.000 đ
+                                    <button class="opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded text-xs font-bold uppercase transition shadow">Mua</button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-blue-50 transition duration-150 group bg-gray-50">
+                                <td class="py-4 px-6">
+                                    <div class="font-extrabold text-blue-900 text-lg">.BIZ</div>
+                                    <div class="text-xs text-gray-500">Giải pháp thay thế cho .COM</div>
+                                </td>
+                                <td class="py-4 px-6 font-bold text-red-500 text-base">200.000 đ</td>
+                                <td class="py-4 px-6 font-semibold">400.000 đ</td>
+                                <td class="py-4 px-6 font-semibold flex items-center justify-between">
+                                    200.000 đ
+                                    <button class="opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded text-xs font-bold uppercase transition shadow">Mua</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="bg-gray-50 p-4 border-t border-gray-200 text-sm text-gray-500 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-blue-500"></i> Giá trên chưa bao gồm 10% VAT. Phí gia hạn có thể thay đổi theo tỷ giá.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Partner Logos Section -->
+        <section class="bg-white py-8 border-b border-gray-300">
+            <div class="container mx-auto px-4 text-center max-w-6xl">
+                <p class="text-sm font-bold text-gray-500 uppercase tracking-widest mb-6">Được tin dùng bởi hơn 10,000+ doanh nghiệp và Webmaster</p>
+                <div class="flex flex-wrap justify-center items-center gap-8 md:gap-16">
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-blue-500 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-aws text-3xl"></i> Amazon
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-red-500 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-google text-3xl"></i> Google
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-blue-600 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-digital-ocean text-3xl"></i> DigitalOcean
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-orange-500 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-cloudflare text-3xl"></i> Cloudflare
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-xl text-gray-400 hover:text-blue-800 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition duration-300 cursor-pointer">
+                        <i class="fa-brands fa-stripe text-3xl"></i> Stripe
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Testimonials / Feedback Section -->
+        <section class="py-16 container mx-auto px-4 text-center">
+            <h2 class="text-3xl font-bold mb-4 text-black uppercase">Khách Hàng Nói Gì Về Chúng Tôi</h2>
+            <p class="text-zinc-700 max-w-2xl mx-auto mb-10 text-lg">Hàng ngàn doanh nghiệp và Webmaster đã chuyển tên miền về NQA.DOMAIN để trải nghiệm dịch vụ đỉnh cao.</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                <!-- Feedback Card 1 -->
+                <div class="bg-white rounded-lg p-8 shadow-lg border-t-4 border-blue-600 text-left relative hover:-translate-y-2 transition-transform duration-300">
+                    <i class="fa-solid fa-quote-right absolute top-6 right-6 text-4xl text-gray-200"></i>
+                    <div class="flex text-yellow-400 mb-4 text-sm">
+                        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                    </div>
+                    <p class="text-gray-700 italic mb-6">"Chuyển 50 tên miền từ nhà cung cấp cũ về đây chỉ trong 1 ngày. Đội ngũ support hỗ trợ quá nhiệt tình, DNS cập nhật gần như tức thì. Rất hài lòng!"</p>
+                    <div class="flex items-center gap-4">
+                        <img src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-12 h-12 rounded-full border-2 border-gray-200 object-cover">
+                        <div>
+                            <h4 class="font-bold text-gray-900 uppercase">Trần Văn Hoàng</h4>
+                            <p class="text-xs text-gray-500 font-bold">CEO TechGroup</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feedback Card 2 -->
+                <div class="bg-white rounded-lg p-8 shadow-lg border-t-4 border-red-500 text-left relative hover:-translate-y-2 transition-transform duration-300">
+                    <i class="fa-solid fa-quote-right absolute top-6 right-6 text-4xl text-gray-200"></i>
+                    <div class="flex text-yellow-400 mb-4 text-sm">
+                        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                    </div>
+                    <p class="text-gray-700 italic mb-6">"Giá gia hạn tên miền .VN ở đây cực kỳ tốt. Đặc biệt việc miễn phí ẩn thông tin Whois trọn đời là một điểm cộng rất lớn cho anh em làm MMO."</p>
+                    <div class="flex items-center gap-4">
+                        <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-12 h-12 rounded-full border-2 border-gray-200 object-cover">
+                        <div>
+                            <h4 class="font-bold text-gray-900 uppercase">Lê Mai Anh</h4>
+                            <p class="text-xs text-gray-500 font-bold">Founder MMO Team</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feedback Card 3 -->
+                <div class="bg-white rounded-lg p-8 shadow-lg border-t-4 border-gray-800 text-left relative hover:-translate-y-2 transition-transform duration-300">
+                    <i class="fa-solid fa-quote-right absolute top-6 right-6 text-4xl text-gray-200"></i>
+                    <div class="flex text-yellow-400 mb-4 text-sm">
+                        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star-half-stroke"></i>
+                    </div>
+                    <p class="text-gray-700 italic mb-6">"Hệ thống quản lý DNS rất trực quan, giao diện sạch sẽ và dễ dùng. Ticket hỗ trợ được phản hồi lúc 2h sáng chỉ trong 5 phút. 10 điểm chất lượng!"</p>
+                    <div class="flex items-center gap-4">
+                        <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Avatar" class="w-12 h-12 rounded-full border-2 border-gray-200 object-cover">
+                        <div>
+                            <h4 class="font-bold text-gray-900 uppercase">Nguyễn Hải Đăng</h4>
+                            <p class="text-xs text-gray-500 font-bold">Freelance Developer</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Banner -->
+        <section id="features" class="py-12 bg-gray-300 border-y border-gray-400">
+            <div class="container mx-auto px-4 max-w-5xl flex flex-col md:flex-row items-center justify-between bg-white rounded-xl shadow-xl p-8 border-l-4 border-blue-600">
+                <div class="text-center md:text-left mb-6 md:mb-0 md:pr-8">
+                    <h3 class="text-2xl font-bold text-black uppercase mb-3">Chuyển Tên Miền Về NQA.DOMAIN?</h3>
+                    <p class="text-zinc-700">Gia hạn rẻ hơn, quản lý tập trung và nhận ngay gói Whois Privacy trọn đời miễn phí. Đội ngũ Kỹ thuật sẽ hỗ trợ Transfer 100% không downtime.</p>
+                </div>
+                <div class="shrink-0">
+                    <button class="bg-red-500 hover:bg-red-600 text-white font-bold py-4 px-8 rounded shadow-lg transition uppercase flex items-center gap-2 whitespace-nowrap">
+                        <i class="fa-solid fa-bolt"></i> Transfer Ngay
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer id="contact" class="bg-gray-900 text-white py-12 border-t border-gray-800 mt-auto">
+        <div class="container mx-auto px-4 max-w-6xl">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <!-- Cột 1 -->
+                <div class="col-span-1 md:col-span-1">
+                    <div class="text-2xl font-bold text-white flex items-center gap-2 mb-4">
+                        <i class="fa-solid fa-earth-asia text-blue-500"></i>
+                        <span><span class="text-blue-500">NQA</span>.DOMAIN</span>
+                    </div>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-4">
+                        Cung cấp dịch vụ Đăng ký Tên Miền & Cloud VPS tốc độ cao. Cam kết giá rẻ nhất và dịch vụ hỗ trợ kỹ thuật tận tâm 24/7.
+                    </p>
+                </div>
+                
+                <!-- Cột 2 -->
+                <div>
+                    <h5 class="text-lg font-bold mb-4 uppercase text-yellow-400">Dịch Vụ</h5>
+                    <ul class="text-gray-400 text-sm space-y-2">
+                        <li><a href="#" class="hover:text-blue-400 transition">Đăng ký Tên Miền</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition">Chuyển Tên Miền</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition">Cloud VPS Việt Nam</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition">Hosting Doanh Nghiệp</a></li>
+                    </ul>
+                </div>
+
+                <!-- Cột 3 -->
+                <div>
+                    <h5 class="text-lg font-bold mb-4 uppercase text-yellow-400">Hỗ Trợ</h5>
+                    <ul class="text-gray-400 text-sm space-y-2">
+                        <li><a href="#" class="hover:text-blue-400 transition">Gửi Ticket Kỹ Thuật</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition">Kiến Thức Cơ Bản (Wiki)</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition">Quy Định Đăng Ký Domain</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition">Chính Sách Hoàn Tiền</a></li>
+                    </ul>
+                </div>
+
+                <!-- Cột 4 -->
+                <div>
+                    <h5 class="text-lg font-bold mb-4 uppercase text-yellow-400">Kết Nối</h5>
+                    <div class="flex space-x-3 mb-4">
+                        <a href="#" class="bg-gray-800 w-10 h-10 rounded flex items-center justify-center hover:bg-blue-600 transition"><i class="fa-brands fa-facebook-f"></i></a>
+                        <a href="#" class="bg-gray-800 w-10 h-10 rounded flex items-center justify-center hover:bg-blue-500 transition"><i class="fa-brands fa-telegram"></i></a>
+                        <a href="#" class="bg-gray-800 w-10 h-10 rounded flex items-center justify-center hover:bg-red-600 transition"><i class="fa-regular fa-envelope"></i></a>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded border border-gray-700 text-sm">
+                        <p class="text-gray-400 mb-1">Hotline Kỹ Thuật:</p>
+                        <p class="font-bold text-red-500 text-lg">09xx.xxx.xxx</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-10 pt-6 border-t border-gray-800 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm">
+                <div class="mb-4 md:mb-0">
+                    © 2024 NQA.DOMAIN All Rights Reserved. (Demo Style Kncore)
+                </div>
+                <div class="flex space-x-2">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Visa_Logo.png/120px-Visa_Logo.png" alt="Visa" class="h-6 bg-white px-1 rounded" />
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/120px-Mastercard-logo.svg.png" alt="MasterCard" class="h-6 bg-white px-1 rounded" />
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/PayPal.svg/120px-PayPal.svg.png" alt="PayPal" class="h-6 bg-white px-1 rounded" />
+                </div>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
